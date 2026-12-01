@@ -5,6 +5,9 @@
  * - Pede permissão de notificação e inscreve o aparelho no tópico "todos" (Firebase).
  */
 (function () {
+ // No Android o script entra no início da página, antes da ponte do app (Capacitor) existir.
+ // Espera a ponte por até 5 s; sem ela (navegador comum), segue assim mesmo.
+ function iniciarScript() {
   if (window.__anosIniciaisApp) return;
   window.__anosIniciaisApp = true;
 
@@ -114,7 +117,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.9';
+  var VERSAO_APP = '1.4.0';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -296,4 +299,10 @@
   }
   if (document.readyState !== 'loading') iniciarUmaVez();
   else document.addEventListener('DOMContentLoaded', iniciarUmaVez);
+ }
+ (function esperar(t) {
+  var C = window.Capacitor;
+  if ((C && C.getPlatform && C.Plugins) || t >= 100) iniciarScript();
+  else setTimeout(function () { esperar(t + 1); }, 50);
+ })(0);
 })();
