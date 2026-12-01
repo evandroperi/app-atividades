@@ -57,10 +57,18 @@ public class LinkGuardPlugin extends Plugin {
         } catch (Exception e) {
             script = null;
         }
+        diagNativo("nativo_load", "script=" + (script == null ? "null" : String.valueOf(script.length())));
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public void onPageLoaded(WebView webView) {
-                if (script != null) webView.evaluateJavascript(script, null);
+                if (script == null) return;
+                webView.evaluateJavascript(script, null);
+                if (!diagPaginaEnviado) {
+                    diagPaginaEnviado = true;
+                    webView.evaluateJavascript(
+                        "(function(){try{return 'rodou='+(!!window.__anosIniciaisApp)+' cap='+(!!window.Capacitor)+' plat='+(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform())+' fm='+(!!(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.FirebaseMessaging))+' url='+location.pathname}catch(e){return 'erro='+e}})()",
+                        valor -> diagNativo("nativo_pagina", valor));
+                }
             }
         });
 
@@ -83,6 +91,36 @@ public class LinkGuardPlugin extends Plugin {
         };
         ContextCompat.registerReceiver(getContext(), aoTerminar,
             new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED);
+    }
+
+    private boolean diagPaginaEnviado = false;
+
+    /** Diagnóstico enviado direto pelo Java (não depende do script nem da WebView). */
+    private void diagNativo(String etapa, String info) {
+        new Thread(() -> {
+            java.net.HttpURLConnection con = null;
+            try {
+                com.getcapacitor.JSObject dados = new com.getcapacitor.JSObject();
+                dados.put("push_debug", etapa);
+                dados.put("info", info == null ? "" : (info.length() > 300 ? info.substring(0, 300) : info));
+                dados.put("versao", "nativo-" + android.os.Build.VERSION.SDK_INT);
+                com.getcapacitor.JSObject corpo = new com.getcapacitor.JSObject();
+                corpo.put("event_type", "app_open");
+                corpo.put("event_data", dados);
+                con = (java.net.HttpURLConnection) new java.net.URL("https://comercial.atividadesanosiniciais.com.br/api/public/app-track-event").openConnection();
+                con.setRequestMethod("POST");
+                con.setDoOutput(true);
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(15000);
+                con.setRequestProperty("Content-Type", "application/json");
+                con.setRequestProperty("Origin", "https://painel.atividadesanosiniciais.com.br");
+                try (java.io.OutputStream o = con.getOutputStream()) { o.write(corpo.toString().getBytes(StandardCharsets.UTF_8)); }
+                con.getResponseCode();
+            } catch (Exception ignored) {
+            } finally {
+                if (con != null) con.disconnect();
+            }
+        }).start();
     }
 
     @Override
