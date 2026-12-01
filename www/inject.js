@@ -114,7 +114,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.0-109';
+  var VERSAO_APP = '1.3.2';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -197,7 +197,10 @@
     var mat = materialAtual();
     if (mat) evento('material_view', mat);
 
-    if (!FM) return;
+    if (!FM) {
+      if (plataforma === 'android') evento('app_open', { push_debug: 'sem_plugin', info: Object.keys((Cap && Cap.Plugins) || {}).join(',') });
+      return;
+    }
 
     FM.addListener('notificationActionPerformed', function (ev) {
       var url = ev && ev.notification && ev.notification.data && ev.notification.data.url;
@@ -215,7 +218,18 @@
       }
     });
 
-    FM.requestPermissions().then(function (r) {
+    // Diagnóstico no Android: registra cada etapa do cadastro de notificações (1x por abertura).
+    function diag(etapa, info) {
+      if (plataforma !== 'android') return;
+      evento('app_open', { push_debug: etapa, info: String(info || '').slice(0, 300), versao: VERSAO_APP });
+    }
+
+    FM.checkPermissions().then(function (atual) {
+      diag('permissao_atual', atual && atual.receive);
+      if (atual && atual.receive === 'granted') return atual;
+      return FM.requestPermissions();
+    }).then(function (r) {
+      diag('permissao_resultado', r && r.receive);
       if (!r || r.receive !== 'granted') return;
       if (ls('aai_push_ok') !== '1') {
         FM.subscribeToTopic({ topic: 'todos' }).then(function () {
@@ -224,6 +238,7 @@
       }
       return FM.getToken().then(function (res) {
         tokenFcm = res && res.token;
+        diag('token', tokenFcm ? 'ok' : 'vazio');
         if (!tokenFcm) return;
         return obterEmail().then(function (email) {
           if (!email) return;
@@ -232,10 +247,13 @@
           if (ls('aai_reg') === chave) return;
           var corpo = { email: email, fcm_token: tokenFcm, platform: plataforma, app_version: VERSAO_APP };
           if (ls('aai_nome')) corpo.name = ls('aai_nome');
-          return postar('app-register-device', corpo).then(function () { ls('aai_reg', chave); });
+          return postar('app-register-device', corpo).then(function (resp) {
+            diag('cadastro', resp ? resp.status : 'sem resposta');
+            if (resp && resp.ok) ls('aai_reg', chave);
+          });
         });
       });
-    }).catch(function () {});
+    }).catch(function (e) { diag('erro', (e && (e.message || e.code)) || e); });
   }
   if (document.readyState === 'complete') iniciarNotificacoes();
   else window.addEventListener('load', iniciarNotificacoes);
