@@ -118,7 +118,10 @@ public class LinkGuardPlugin extends Plugin {
     private boolean diagPaginaEnviado = false;
 
     /** Diagnóstico enviado direto pelo Java (não depende do script nem da WebView). */
+    private static final boolean DIAGNOSTICO = false;  // ligar só para investigar problemas no Android
+
     private void diagNativo(String etapa, String info) {
+        if (!DIAGNOSTICO) return;
         new Thread(() -> {
             java.net.HttpURLConnection con = null;
             try {

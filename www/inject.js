@@ -117,7 +117,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.4.0';
+  var VERSAO_APP = '1.4.1';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -141,8 +141,9 @@
   }
 
   // Diagnóstico Android que não depende de saber o e-mail.
+  var DIAGNOSTICO = false;  // ligar só para investigar problemas no Android
   function diagDireto(etapa, info) {
-    if (plataforma !== 'android') return;
+    if (!DIAGNOSTICO || plataforma !== 'android') return;
     var corpo = { event_type: 'app_open', event_data: { push_debug: etapa, info: String(info || '').slice(0, 300), versao: VERSAO_APP, pagina: location.pathname.slice(0, 60) } };
     if (ls('aai_email')) corpo.email = ls('aai_email');
     postar('app-track-event', corpo);
