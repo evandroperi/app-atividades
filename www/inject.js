@@ -114,7 +114,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.3';
+  var VERSAO_APP = '1.3.4';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -134,13 +134,31 @@
 
   // Saiu da conta: esquece quem era.
   if (/^\/logout/.test(location.pathname)) { ls('aai_email', null); ls('aai_nome', null); ls('aai_reg', null); }
-  if (naLogin) ss('aai_estava_login', '1');
+  if (naLogin) {
+    ss('aai_estava_login', '1');
+    // Guarda o e-mail digitado no login (plano B para identificar a conta).
+    document.addEventListener('submit', function (ev) {
+      var campo = ev.target && ev.target.querySelector && ev.target.querySelector('input[type=email], input[name=email], input[name=login], input[name=usuario]');
+      var v = campo && (campo.value || '').trim().toLowerCase();
+      if (v && v.indexOf('@') > 0) { ls('aai_email', v); ls('aai_nome', null); }
+    }, true);
+  }
 
   // E-mail da cliente logada (lido do Perfil, guardado no aparelho).
   function obterEmail() {
     var guardado = ls('aai_email');
     if (guardado && (ls('aai_nome') || ss('aai_perfil_lido') === '1')) return Promise.resolve(guardado);
     ss('aai_perfil_lido', '1');
+    // Android: a leitura do Perfil é feita pelo app (o fetch daqui não leva a sessão).
+    var LGp = Cap && Cap.Plugins && Cap.Plugins.LinkGuard;
+    if (plataforma === 'android' && LGp && LGp.perfil) {
+      return LGp.perfil().then(function (p) {
+        var email = p && (p.email || '').trim().toLowerCase();
+        if (p && p.name) ls('aai_nome', String(p.name).slice(0, 120));
+        if (email && email.indexOf('@') > 0) { ls('aai_email', email); return email; }
+        return guardado || null;
+      }).catch(function () { return guardado || null; });
+    }
     return fetch('/perfil', { credentials: 'include' }).then(function (r) { return r.text(); }).then(function (html) {
       var d = new DOMParser().parseFromString(html, 'text/html');
       var campo = d.querySelector('input[name=email]');

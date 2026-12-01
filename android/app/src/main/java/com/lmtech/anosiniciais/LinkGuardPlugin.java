@@ -96,6 +96,43 @@ public class LinkGuardPlugin extends Plugin {
         else call.reject("Não foi possível baixar");
     }
 
+    /** Lê e-mail e nome do Perfil do painel com o cookie de sessão da WebView (no Android o fetch do JS não leva a sessão). */
+    @PluginMethod
+    public void perfil(PluginCall call) {
+        new Thread(() -> {
+            java.net.HttpURLConnection con = null;
+            try {
+                String url = "https://painel.atividadesanosiniciais.com.br/perfil";
+                con = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                String cookies = CookieManager.getInstance().getCookie(url);
+                if (cookies != null) con.setRequestProperty("Cookie", cookies);
+                con.setRequestProperty("User-Agent", "AnosIniciaisApp");
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(15000);
+                StringBuilder sb = new StringBuilder();
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8))) {
+                    String linha;
+                    while ((linha = r.readLine()) != null && sb.length() < 400_000) sb.append(linha).append('\n');
+                }
+                com.getcapacitor.JSObject ret = new com.getcapacitor.JSObject();
+                ret.put("email", valorDoCampo(sb.toString(), "email"));
+                ret.put("name", valorDoCampo(sb.toString(), "name"));
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Falha ao ler o perfil", e);
+            } finally {
+                if (con != null) con.disconnect();
+            }
+        }).start();
+    }
+
+    private static String valorDoCampo(String html, String nome) {
+        java.util.regex.Matcher tag = Pattern.compile("<input[^>]*name=[\"']" + nome + "[\"'][^>]*>", Pattern.CASE_INSENSITIVE).matcher(html);
+        if (!tag.find()) return "";
+        java.util.regex.Matcher v = Pattern.compile("value=[\"']([^\"']*)[\"']", Pattern.CASE_INSENSITIVE).matcher(tag.group());
+        return v.find() ? android.text.Html.fromHtml(v.group(1), android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim() : "";
+    }
+
     private boolean baixar(String url, String nome, String mime) {
         try {
             Uri uri = Uri.parse(url);
