@@ -114,7 +114,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.5';
+  var VERSAO_APP = '1.3.6';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -135,6 +135,14 @@
         body: JSON.stringify(corpo)
       }).catch(function () {});
     } catch (e) { return Promise.resolve(); }
+  }
+
+  // Diagnóstico Android que não depende de saber o e-mail.
+  function diagDireto(etapa, info) {
+    if (plataforma !== 'android') return;
+    var corpo = { event_type: 'app_open', event_data: { push_debug: etapa, info: String(info || '').slice(0, 300), versao: VERSAO_APP, pagina: location.pathname.slice(0, 60) } };
+    if (ls('aai_email')) corpo.email = ls('aai_email');
+    postar('app-track-event', corpo);
   }
 
   // Saiu da conta: esquece quem era.
@@ -159,10 +167,11 @@
     if (plataforma === 'android' && LGp && LGp.perfil) {
       return LGp.perfil().then(function (p) {
         var email = p && (p.email || '').trim().toLowerCase();
+        diagDireto('perfil', 'status=' + (p && p.status) + ' final=' + (p && p.final) + ' tamanho=' + (p && p.tamanho) + ' cookie=' + (p && p.temCookie) + ' email=' + (email ? 'sim' : 'nao'));
         if (p && p.name) ls('aai_nome', String(p.name).slice(0, 120));
         if (email && email.indexOf('@') > 0) { ls('aai_email', email); return email; }
         return guardado || null;
-      }).catch(function () { return guardado || null; });
+      }).catch(function (e) { diagDireto('perfil_erro', e && (e.message || e.code)); return guardado || null; });
     }
     return fetch('/perfil', { credentials: 'include' }).then(function (r) { return r.text(); }).then(function (html) {
       var d = new DOMParser().parseFromString(html, 'text/html');
@@ -221,7 +230,7 @@
     if (mat) evento('material_view', mat);
 
     if (!FM) {
-      if (plataforma === 'android') evento('app_open', { push_debug: 'sem_plugin', info: Object.keys((Cap && Cap.Plugins) || {}).join(',') });
+      diagDireto('sem_plugin', Object.keys((Cap && Cap.Plugins) || {}).join(','));
       return;
     }
 
@@ -244,7 +253,7 @@
     // Diagnóstico no Android: registra cada etapa do cadastro de notificações (1x por abertura).
     function diag(etapa, info) {
       if (plataforma !== 'android') return;
-      evento('app_open', { push_debug: etapa, info: String(info || '').slice(0, 300), versao: VERSAO_APP });
+      diagDireto(etapa, info);
     }
 
     FM.checkPermissions().then(function (atual) {
@@ -282,7 +291,8 @@
   var iniciou = false;
   function iniciarUmaVez() {
     if (iniciou) return; iniciou = true;
-    try { iniciarNotificacoes(); } catch (e) { if (plataforma === 'android') evento('app_open', { push_debug: 'excecao', info: String(e && e.message || e) }); }
+    diagDireto('inicio', 'login=' + naLogin + ' plugins=' + Object.keys((Cap && Cap.Plugins) || {}).join(','));
+    try { iniciarNotificacoes(); } catch (e) { diagDireto('excecao', e && e.message || e); }
   }
   if (document.readyState !== 'loading') iniciarUmaVez();
   else document.addEventListener('DOMContentLoaded', iniciarUmaVez);

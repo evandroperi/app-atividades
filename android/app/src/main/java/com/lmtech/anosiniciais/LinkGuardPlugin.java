@@ -117,6 +117,10 @@ public class LinkGuardPlugin extends Plugin {
                 com.getcapacitor.JSObject ret = new com.getcapacitor.JSObject();
                 ret.put("email", valorDoCampo(sb.toString(), "email"));
                 ret.put("name", valorDoCampo(sb.toString(), "name"));
+                ret.put("status", con.getResponseCode());
+                ret.put("final", String.valueOf(con.getURL()));
+                ret.put("tamanho", sb.length());
+                ret.put("temCookie", cookies != null && !cookies.isEmpty());
                 call.resolve(ret);
             } catch (Exception e) {
                 call.reject("Falha ao ler o perfil", e);
