@@ -114,7 +114,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.6';
+  var VERSAO_APP = '1.3.7';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {

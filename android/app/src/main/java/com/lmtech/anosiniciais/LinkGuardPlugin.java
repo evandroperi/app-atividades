@@ -47,10 +47,13 @@ public class LinkGuardPlugin extends Plugin {
 
     @Override
     public void load() {
-        try (InputStream in = getContext().getAssets().open("public/inject.js")) {
-            byte[] buf = new byte[in.available()];
-            int lidos = in.read(buf);
-            script = new String(buf, 0, lidos, StandardCharsets.UTF_8);
+        // Lê o arquivo inteiro: available()/read() únicos podem trazer só um pedaço de um asset comprimido.
+        try (InputStream in = getContext().getAssets().open("public/inject.js");
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            script = out.toString("UTF-8");
         } catch (Exception e) {
             script = null;
         }
