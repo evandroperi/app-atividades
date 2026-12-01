@@ -58,6 +58,28 @@ public class LinkGuardPlugin extends Plugin {
             script = null;
         }
         diagNativo("nativo_load", "script=" + (script == null ? "null" : String.valueOf(script.length())));
+
+        // Injeta o script no início de cada página do painel (igual ao iPhone).
+        // O aviso de "página carregada" do Capacitor não chega no Android, por isso não dependemos dele.
+        if (script != null) {
+            final String js = script;
+            getActivity().runOnUiThread(() -> {
+                try {
+                    if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                        java.util.Set<String> origens = new java.util.HashSet<>(java.util.Arrays.asList(
+                            "https://painel.atividadesanosiniciais.com.br",
+                            "https://clientes.atividadesanosiniciais.com.br"));
+                        androidx.webkit.WebViewCompat.addDocumentStartJavaScript(bridge.getWebView(), js, origens);
+                        diagNativo("nativo_injecao", "document_start");
+                        bridge.getWebView().reload();
+                    } else {
+                        diagNativo("nativo_injecao", "sem_suporte");
+                    }
+                } catch (Exception e) {
+                    diagNativo("nativo_injecao", "erro=" + e);
+                }
+            });
+        }
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public void onPageLoaded(WebView webView) {
