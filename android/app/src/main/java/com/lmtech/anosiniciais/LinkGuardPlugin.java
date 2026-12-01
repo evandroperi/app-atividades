@@ -117,12 +117,46 @@ public class LinkGuardPlugin extends Plugin {
             DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
             long id = dm.enqueue(req);
             synchronized (pendentes) { pendentes.add(id); }
+            acompanhar(id);
             aviso("Baixando " + nome + "… ele abre sozinho quando terminar");
             return true;
         } catch (Exception e) {
             aviso("Não foi possível baixar o arquivo. Tente de novo.");
             return false;
         }
+    }
+
+    /**
+     * Plano B: alguns celulares não entregam o aviso de "download concluído" ao app.
+     * Consulta o andamento a cada meio segundo (até 3 min) e abre o arquivo quando terminar.
+     */
+    private void acompanhar(final long id) {
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final long limite = System.currentTimeMillis() + 180_000;
+        h.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                synchronized (pendentes) { if (!pendentes.contains(id)) return; }  // o aviso já abriu
+                int status = statusDe(id);
+                if (status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_FAILED) {
+                    boolean nosso;
+                    synchronized (pendentes) { nosso = pendentes.remove(id); }
+                    if (nosso) abrirBaixado(id);
+                    return;
+                }
+                if (System.currentTimeMillis() < limite) h.postDelayed(this, 500);
+            }
+        }, 500);
+    }
+
+    private int statusDe(long id) {
+        try {
+            DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+            try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                if (c != null && c.moveToFirst()) return c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            }
+        } catch (Exception ignored) { }
+        return -1;
     }
 
     /** Garante nome válido e com a extensão do arquivo (ex.: .pdf), senão o celular não sabe abrir. */
@@ -140,10 +174,7 @@ public class LinkGuardPlugin extends Plugin {
     private void abrirBaixado(long id) {
         try {
             DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
-            int status = -1;
-            try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
-                if (c != null && c.moveToFirst()) status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-            }
+            int status = statusDe(id);
             if (status != DownloadManager.STATUS_SUCCESSFUL) {
                 aviso("O download não terminou. Verifique a internet e tente de novo.");
                 return;
@@ -153,7 +184,8 @@ public class LinkGuardPlugin extends Plugin {
             Intent abrir = new Intent(Intent.ACTION_VIEW);
             abrir.setDataAndType(arquivo, dm.getMimeTypeForDownloadedFile(id));
             abrir.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(abrir);
+            if (getActivity() != null) getActivity().startActivity(abrir);
+            else getContext().startActivity(abrir);
         } catch (ActivityNotFoundException e) {
             aviso("Arquivo salvo em Downloads. Instale um leitor de PDF para abrir.");
         } catch (Exception e) {
