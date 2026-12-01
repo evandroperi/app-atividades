@@ -114,7 +114,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.2';
+  var VERSAO_APP = '1.3.3';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -127,7 +127,7 @@
     try {
       return fetch(API + caminho, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(corpo), keepalive: true
+        body: JSON.stringify(corpo)
       }).catch(function () {});
     } catch (e) { return Promise.resolve(); }
   }
@@ -255,6 +255,12 @@
       });
     }).catch(function (e) { diag('erro', (e && (e.message || e.code)) || e); });
   }
-  if (document.readyState === 'complete') iniciarNotificacoes();
-  else window.addEventListener('load', iniciarNotificacoes);
+  // No Android o script entra depois do carregamento: roda já se o DOM estiver pronto.
+  var iniciou = false;
+  function iniciarUmaVez() {
+    if (iniciou) return; iniciou = true;
+    try { iniciarNotificacoes(); } catch (e) { if (plataforma === 'android') evento('app_open', { push_debug: 'excecao', info: String(e && e.message || e) }); }
+  }
+  if (document.readyState !== 'loading') iniciarUmaVez();
+  else document.addEventListener('DOMContentLoaded', iniciarUmaVez);
 })();
