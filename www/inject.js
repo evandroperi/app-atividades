@@ -114,7 +114,7 @@
 
   // ===== Central de notificações (Lovable "Automação") =====
   var API = 'https://comercial.atividadesanosiniciais.com.br/api/public/';
-  var VERSAO_APP = '1.3.4';
+  var VERSAO_APP = '1.3.5';
   var naLogin = /^\/login/.test(location.pathname);
 
   function ls(k, v) {
@@ -124,6 +124,11 @@
     try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; }
   }
   function postar(caminho, corpo) {
+    // Android: envia pelo app (o fetch da WebView para o painel de automação não sai).
+    var LGn = Cap && Cap.Plugins && Cap.Plugins.LinkGuard;
+    if (plataforma === 'android' && LGn && LGn.post) {
+      return LGn.post({ url: API + caminho, body: JSON.stringify(corpo) }).catch(function () {});
+    }
     try {
       return fetch(API + caminho, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

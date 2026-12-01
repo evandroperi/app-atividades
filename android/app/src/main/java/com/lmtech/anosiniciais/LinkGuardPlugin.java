@@ -126,6 +126,37 @@ public class LinkGuardPlugin extends Plugin {
         }).start();
     }
 
+    /** POST JSON pelo app, só para a API do painel de automação. */
+    @PluginMethod
+    public void post(PluginCall call) {
+        final String url = call.getString("url", "");
+        final String corpo = call.getString("body", "{}");
+        if (!url.startsWith("https://comercial.atividadesanosiniciais.com.br/api/public/")) { call.reject("URL não permitida"); return; }
+        new Thread(() -> {
+            java.net.HttpURLConnection con = null;
+            try {
+                con = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                con.setRequestMethod("POST");
+                con.setDoOutput(true);
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(15000);
+                con.setRequestProperty("Content-Type", "application/json");
+                con.setRequestProperty("Origin", "https://painel.atividadesanosiniciais.com.br");
+                con.setRequestProperty("User-Agent", "AnosIniciaisApp Android");
+                try (java.io.OutputStream o = con.getOutputStream()) { o.write(corpo.getBytes(StandardCharsets.UTF_8)); }
+                int status = con.getResponseCode();
+                com.getcapacitor.JSObject ret = new com.getcapacitor.JSObject();
+                ret.put("status", status);
+                ret.put("ok", status >= 200 && status < 300);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Falha no envio", e);
+            } finally {
+                if (con != null) con.disconnect();
+            }
+        }).start();
+    }
+
     private static String valorDoCampo(String html, String nome) {
         java.util.regex.Matcher tag = Pattern.compile("<input[^>]*name=[\"']" + nome + "[\"'][^>]*>", Pattern.CASE_INSENSITIVE).matcher(html);
         if (!tag.find()) return "";
