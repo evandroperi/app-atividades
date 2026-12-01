@@ -49,6 +49,12 @@
     var LG = Cap && Cap.Plugins && Cap.Plugins.LinkGuard;
     if (!LG || !LG.openFile) return;
     var a = ev.target && ev.target.closest && ev.target.closest('a[href]');
+    // No painel o link fica dentro de um <button> junto com o ícone do PDF:
+    // tocar no ícone ou na borda do botão também precisa baixar.
+    if (!a && ev.target && ev.target.closest) {
+      var botao = ev.target.closest('button, .button, .all-button > *');
+      if (botao) a = botao.querySelector('a[href]');
+    }
     if (!a) return;
     var href = a.getAttribute('href') || '';
     if (!(a.hasAttribute('download') || ARQUIVO.test(href))) return;
